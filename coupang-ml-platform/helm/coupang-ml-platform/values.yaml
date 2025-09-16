@@ -1,0 +1,288 @@
+# Coupang ML Platform - Helm Values Configuration
+
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+  storageClass: ""
+
+# Namespace configuration
+namespace:
+  create: true
+  name: ml-platform
+
+# ML Gateway Service (Java Spring Boot)
+mlGateway:
+  enabled: true
+  replicaCount: 3
+  image:
+    registry: docker.io
+    repository: jkim711/ml-gateway
+    tag: "1.0.0"
+    pullPolicy: Always
+  
+  service:
+    type: ClusterIP
+    port: 8080
+    targetPort: 8080
+  
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "250m"
+    limits:
+      memory: "2Gi"
+      cpu: "1"
+  
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  
+  env:
+    - name: SPRING_PROFILES_ACTIVE
+      value: "kubernetes"
+    - name: TRITON_SERVER_URL
+      value: "http://triton-inference:8000"
+
+# Model Registry Service (disabled - no image available)
+modelRegistry:
+  enabled: false
+
+# Triton Inference Server
+tritonInference:
+  enabled: true
+  replicaCount: 2
+  image:
+    registry: nvcr.io
+    repository: nvidia/tritonserver
+    tag: "23.10-py3"
+    pullPolicy: IfNotPresent
+  
+  service:
+    type: ClusterIP
+    httpPort: 8000
+    grpcPort: 8001
+    metricsPort: 8002
+  
+  resources:
+    requests:
+      memory: "1Gi"
+      cpu: "500m"
+    limits:
+      memory: "4Gi"
+      cpu: "2"
+  
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+  
+  persistence:
+    enabled: true
+    size: 10Gi
+    mountPath: /models
+  
+  config:
+    maxLoadedModels: 10
+    modelControlMode: "EXPLICIT"
+    logVerbose: true
+
+# Apache Kafka (using Bitnami subchart)
+kafka:
+  enabled: true
+  broker:
+    replicaCount: 1
+  persistence:
+    enabled: true
+    size: 5Gi
+  controller:
+    replicaCount: 0
+  kraft:
+    enabled: false
+  zookeeper:
+    enabled: true
+    persistence:
+      enabled: true
+      size: 2Gi
+  
+  # Coupang-specific Kafka configuration for ML workloads
+  config: |
+    # Optimized for ML data streaming
+    log.retention.hours=24
+    log.retention.bytes=1073741824
+    log.segment.bytes=268435456
+    log.cleanup.policy=delete
+    compression.type=lz4
+    batch.size=65536
+    linger.ms=10
+
+# PostgreSQL (using Bitnami subchart)
+postgresql:
+  enabled: true
+  auth:
+    postgresPassword: "mlplatform2024"
+    username: "mluser"
+    password: "mlplatform2024"
+    database: "mlplatform"
+  
+  primary:
+    persistence:
+      enabled: true
+      size: 5Gi
+    resources:
+      requests:
+        memory: "256Mi"
+        cpu: "100m"
+      limits:
+        memory: "1Gi"
+        cpu: "500m"
+  
+  # ML-optimized PostgreSQL configuration
+  postgresqlConfiguration:
+    shared_buffers: "128MB"
+    effective_cache_size: "256MB"
+    work_mem: "4MB"
+    maintenance_work_mem: "64MB"
+    max_connections: "100"
+
+# Redis (using Bitnami subchart)
+redis:
+  enabled: true
+  auth:
+    enabled: false
+  
+  master:
+    persistence:
+      enabled: true
+      size: 2Gi
+    resources:
+      requests:
+        memory: "128Mi"
+        cpu: "50m"
+      limits:
+        memory: "512Mi"
+        cpu: "200m"
+  
+  # Feature store configuration
+  configmap: |
+    maxmemory 256mb
+    maxmemory-policy allkeys-lru
+    save 900 1
+    appendonly yes
+
+# Data Processing Pipeline (disabled - no image available)
+dataProcessor:
+  enabled: false
+
+# Monitoring Stack
+monitoring:
+  prometheus:
+    enabled: true
+    server:
+      retention: "15d"
+      persistentVolume:
+        enabled: true
+        size: 10Gi
+  
+  grafana:
+    enabled: true
+    persistence:
+      enabled: true
+      size: 1Gi
+    adminPassword: "admin"
+    
+    # Coupang ML Platform dashboards
+    dashboards:
+      default:
+        ml-inference-metrics:
+          gnetId: 12900
+          revision: 1
+          datasource: Prometheus
+        
+        kafka-metrics:
+          gnetId: 7589
+          revision: 5
+          datasource: Prometheus
+    
+    datasources:
+      datasources.yaml:
+        apiVersion: 1
+        datasources:
+        - name: Prometheus
+          type: prometheus
+          url: http://prometheus-server:80
+          access: proxy
+          isDefault: true
+
+# Next.js ML Dashboard
+mlDashboard:
+  enabled: true
+  replicaCount: 2
+  image:
+    registry: docker.io
+    repository: jkim711/ml-dashboard
+    tag: "1.0.2"
+    pullPolicy: Always
+
+  service:
+    type: ClusterIP
+    port: 3000
+  
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "50m"
+    limits:
+      memory: "512Mi"
+      cpu: "200m"
+
+# Network Policies
+networkPolicy:
+  enabled: true
+  
+# Pod Disruption Budgets
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# Service Monitor for Prometheus
+serviceMonitor:
+  enabled: true
+  interval: 30s
+  scrapeTimeout: 10s
+
+# Ingress Configuration
+ingress:
+  enabled: false
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+  hosts:
+    - host: ml-platform.local
+      paths:
+        - path: /
+          pathType: Prefix
+          service: ml-dashboard
+        - path: /api
+          pathType: Prefix  
+          service: ml-gateway
+
+# Security Context
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+
+# Resource Quotas
+resourceQuota:
+  enabled: true
+  hard:
+    requests.cpu: "10"
+    requests.memory: "20Gi"
+    limits.cpu: "20"
+    limits.memory: "40Gi"
+    persistentvolumeclaims: "20"

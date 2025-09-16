@@ -1,0 +1,73 @@
+{{- if .Values.mlGateway.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "coupang-ml-platform.fullname" . }}-ml-gateway-config
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- include "coupang-ml-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ml-gateway
+data:
+  application.yaml: |
+    server:
+      port: 8080
+      servlet:
+        context-path: /
+
+    spring:
+      application:
+        name: ml-gateway
+      profiles:
+        active: kubernetes
+      datasource:
+        url: jdbc:postgresql://coupang-ml-postgresql:5432/mlplatform
+        username: postgres
+        password: ${DB_PASSWORD}
+        driver-class-name: org.postgresql.Driver
+      jpa:
+        hibernate:
+          ddl-auto: update
+        show-sql: false
+      kafka:
+        bootstrap-servers: coupang-ml-kafka:9092
+        producer:
+          key-serializer: org.apache.kafka.common.serialization.StringSerializer
+          value-serializer: org.apache.kafka.common.serialization.StringSerializer
+        consumer:
+          group-id: ml-gateway
+          key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+          value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      data:
+        redis:
+          host: coupang-ml-redis-master
+          port: 6379
+
+    triton:
+      server:
+        url: http://coupang-ml-coupang-ml-platform-triton-inference:8000
+        timeout: 30s
+
+    logging:
+      level:
+        com.coupang.ml: INFO
+        org.springframework: WARN
+        org.hibernate: WARN
+      pattern:
+        console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+        file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+    management:
+      server:
+        port: 8081
+      endpoints:
+        web:
+          exposure:
+            include: health,info,metrics,prometheus
+      endpoint:
+        health:
+          show-details: always
+      metrics:
+        export:
+          prometheus:
+            enabled: true
+{{- end }}

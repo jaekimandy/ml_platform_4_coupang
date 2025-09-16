@@ -1,0 +1,43 @@
+{{- if .Values.mlDashboard.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "coupang-ml-platform.fullname" . }}-ml-dashboard-source
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- include "coupang-ml-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ml-dashboard
+data:
+  package.json: |
+{{ .Files.Get "frontend-dashboard/package.json" | indent 4 }}
+  next.config.js: |
+{{ .Files.Get "frontend-dashboard/next.config.js" | indent 4 }}
+  tailwind.config.js: |
+{{ .Files.Get "frontend-dashboard/tailwind.config.js" | indent 4 }}
+  page.tsx: |
+{{ .Files.Get "frontend-dashboard/src/app/page.tsx" | indent 4 }}
+  layout.tsx: |
+{{ .Files.Get "frontend-dashboard/src/app/layout.tsx" | indent 4 }}
+  globals.css: |
+{{ .Files.Get "frontend-dashboard/src/app/globals.css" | indent 4 }}
+  health-route.ts: |
+{{ .Files.Get "frontend-dashboard/src/app/api/health/route.ts" | indent 4 }}
+  utils.ts: |
+{{ .Files.Get "frontend-dashboard/src/lib/utils.ts" | indent 4 }}
+  card.tsx: |
+{{ .Files.Get "frontend-dashboard/src/components/ui/card.tsx" | indent 4 }}
+  tabs.tsx: |
+{{ .Files.Get "frontend-dashboard/src/components/ui/tabs.tsx" | indent 4 }}
+  badge.tsx: |
+{{ .Files.Get "frontend-dashboard/src/components/ui/badge.tsx" | indent 4 }}
+  button.tsx: |
+{{ .Files.Get "frontend-dashboard/src/components/ui/button.tsx" | indent 4 }}
+  MetricsChart.tsx: |
+{{ .Files.Get "frontend-dashboard/src/components/MetricsChart.tsx" | indent 4 }}
+  InferenceMonitor.tsx: |
+{{ .Files.Get "frontend-dashboard/src/components/InferenceMonitor.tsx" | indent 4 }}
+  ModelRegistry.tsx: |
+{{ .Files.Get "frontend-dashboard/src/components/ModelRegistry.tsx" | indent 4 }}
+  SystemHealth.tsx: |
+{{ .Files.Get "frontend-dashboard/src/components/SystemHealth.tsx" | indent 4 }}
+{{- end }}

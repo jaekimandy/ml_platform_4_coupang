@@ -1,0 +1,50 @@
+{{- if .Values.mlDashboard.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "coupang-ml-platform.fullname" . }}-ml-dashboard
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- include "coupang-ml-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ml-dashboard
+spec:
+  replicas: {{ .Values.mlDashboard.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "coupang-ml-platform.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: ml-dashboard
+  template:
+    metadata:
+      labels:
+        {{- include "coupang-ml-platform.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: ml-dashboard
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: ml-dashboard
+        image: "{{ .Values.mlDashboard.image.registry }}/{{ .Values.mlDashboard.image.repository }}:{{ .Values.mlDashboard.image.tag }}"
+        imagePullPolicy: {{ .Values.mlDashboard.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: 3000
+          protocol: TCP
+        resources:
+          {{- toYaml .Values.mlDashboard.resources | nindent 10 }}
+        livenessProbe:
+          httpGet:
+            path: /
+            port: http
+          initialDelaySeconds: 15
+          periodSeconds: 30
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          failureThreshold: 3
+{{- end }}

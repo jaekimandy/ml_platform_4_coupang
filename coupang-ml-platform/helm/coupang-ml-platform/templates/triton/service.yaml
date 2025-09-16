@@ -1,0 +1,31 @@
+{{- if .Values.tritonInference.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "coupang-ml-platform.fullname" . }}-triton-inference
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- include "coupang-ml-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: triton-inference
+spec:
+  type: {{ .Values.tritonInference.service.type | default "ClusterIP" }}
+  ports:
+    - port: {{ .Values.tritonInference.service.httpPort | default 8000 }}
+      targetPort: 8000
+      protocol: TCP
+      name: http
+      {{- if and (eq (.Values.tritonInference.service.type | default "ClusterIP") "NodePort") .Values.tritonInference.service.nodePort }}
+      nodePort: {{ .Values.tritonInference.service.nodePort }}
+      {{- end }}
+    - port: {{ .Values.tritonInference.service.grpcPort | default 8001 }}
+      targetPort: 8001
+      protocol: TCP
+      name: grpc
+    - port: {{ .Values.tritonInference.service.metricsPort | default 8002 }}
+      targetPort: 8002
+      protocol: TCP
+      name: metrics
+  selector:
+    {{- include "coupang-ml-platform.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: triton-inference
+{{- end }}

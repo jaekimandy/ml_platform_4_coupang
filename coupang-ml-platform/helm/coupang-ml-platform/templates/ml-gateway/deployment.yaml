@@ -1,0 +1,109 @@
+{{- if .Values.mlGateway.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "coupang-ml-platform.fullname" . }}-ml-gateway
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- include "coupang-ml-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ml-gateway
+spec:
+  replicas: {{ .Values.mlGateway.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      {{- include "coupang-ml-platform.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: ml-gateway
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/ml-gateway/configmap.yaml") . | sha256sum }}
+      labels:
+        {{- include "coupang-ml-platform.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: ml-gateway
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+      containers:
+      - name: ml-gateway
+        image: "{{ .Values.mlGateway.image.registry }}/{{ .Values.mlGateway.image.repository }}:{{ .Values.mlGateway.image.tag }}"
+        imagePullPolicy: {{ .Values.mlGateway.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: {{ .Values.mlGateway.service.targetPort }}
+          protocol: TCP
+        - name: actuator
+          containerPort: 8081
+          protocol: TCP
+        env:
+        {{- range .Values.mlGateway.env }}
+        - name: {{ .name }}
+          value: {{ .value | quote }}
+        {{- end }}
+        - name: POSTGRES_HOST
+          value: "coupang-ml-postgresql"
+        - name: REDIS_HOST
+          value: "coupang-ml-redis-master"
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: "coupang-ml-kafka:9092"
+        envFrom:
+        - configMapRef:
+            name: {{ include "coupang-ml-platform.fullname" . }}-ml-gateway-config
+        - secretRef:
+            name: {{ include "coupang-ml-platform.fullname" . }}-ml-gateway-secret
+        resources:
+          {{- toYaml .Values.mlGateway.resources | nindent 10 }}
+        livenessProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: actuator
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /actuator/health/readiness
+            port: actuator
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          failureThreshold: 3
+        startupProbe:
+          httpGet:
+            path: /actuator/health
+            port: actuator
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          failureThreshold: 30
+        volumeMounts:
+        - name: config
+          mountPath: /config
+          readOnly: true
+        - name: logs
+          mountPath: /logs
+      volumes:
+      - name: config
+        configMap:
+          name: {{ include "coupang-ml-platform.fullname" . }}-ml-gateway-config
+      - name: logs
+        emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

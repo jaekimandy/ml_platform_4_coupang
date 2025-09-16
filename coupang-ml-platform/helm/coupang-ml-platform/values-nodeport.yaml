@@ -1,0 +1,73 @@
+# NodePort configuration for convenient local development access
+# Use this for easier testing without port-forwarding
+
+# Override service types to NodePort for direct access
+mlGateway:
+  enabled: true
+  image:
+    registry: docker.io
+    repository: jkim711/ml-gateway
+    tag: "1.0.0"
+    pullPolicy: Always
+  service:
+    type: NodePort
+    port: 8080
+    nodePort: 30080  # Access via http://localhost:30080
+
+mlDashboard:
+  enabled: true
+  image:
+    registry: docker.io
+    repository: jkim711/ml-dashboard
+    tag: "1.0.2"
+    pullPolicy: Always
+  service:
+    type: NodePort
+    port: 3000
+    nodePort: 30300  # Access via http://localhost:30300
+
+tritonInference:
+  enabled: true
+  service:
+    type: NodePort
+    httpPort: 8000
+    grpcPort: 8001
+    metricsPort: 8002
+    nodePort: 30800  # Access via http://localhost:30800
+
+# Disable services we don't have images for
+modelRegistry:
+  enabled: false
+
+dataProcessor:
+  enabled: false
+
+# Grafana (from grafana subchart)
+grafana:
+  service:
+    type: NodePort
+    port: 80
+    nodePort: 30301  # Access via http://localhost:30301
+
+# PostgreSQL with NodePort for local testing
+postgresql:
+  primary:
+    service:
+      type: NodePort
+      ports:
+        postgresql: 5432
+      nodePorts:
+        postgresql: "30432"
+
+# Redis with NodePort for local testing
+redis:
+  master:
+    service:
+      type: NodePort
+      ports:
+        redis: 6379
+      nodePorts:
+        redis: "30379"
+
+# Note: This configuration is for development convenience only
+# In production, use ClusterIP + Ingress or LoadBalancer services

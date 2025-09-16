@@ -1,0 +1,49 @@
+{{- if .Values.tritonInference.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "coupang-ml-platform.fullname" . }}-triton-config
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- include "coupang-ml-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: triton-inference
+data:
+  config.pbtxt: |
+    model_repository_path: "/models"
+    backend_directory: "/opt/tritonserver/backends"
+    min_supported_compute_capability: 6.0
+    default_max_batch_size: 4
+    allow_http: true
+    allow_grpc: true
+    allow_metrics: true
+    allow_gpu_metrics: true
+    allow_cpu_metrics: true
+    strict_model_config: false
+    strict_readiness: false
+    exit_timeout_secs: 30
+
+    logging {
+      verbose: {{ .Values.tritonInference.logVerbose | default false }}
+      info: true
+      warning: true
+      error: true
+    }
+
+    model_control_mode: {{ .Values.tritonInference.modelControlMode | default "NONE" | upper }}
+
+    repository_poll_secs: 15
+
+    grpc {
+      port: 8001
+      max_threads: 1000
+    }
+
+    http {
+      port: 8000
+      thread_count: 8
+    }
+
+    metrics {
+      port: 8002
+    }
+{{- end }}

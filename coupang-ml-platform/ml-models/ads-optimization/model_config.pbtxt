@@ -1,0 +1,97 @@
+# Triton Model Configuration for Ads Optimization Model
+# Coupang Ads Growth - GMV Forecasting & ROAS Prediction
+
+name: "ads_optimization_v1"
+platform: "pytorch_libtorch"
+max_batch_size: 64
+version_policy { all { }}
+
+input [
+  {
+    name: "campaign_features"
+    data_type: TYPE_FP32
+    dims: [ 128 ]  # Campaign metadata and historical performance
+  },
+  {
+    name: "advertiser_profile"
+    data_type: TYPE_FP32
+    dims: [ 64 ]   # Advertiser behavior and preferences
+  },
+  {
+    name: "market_context"
+    data_type: TYPE_FP32
+    dims: [ 32 ]   # Market conditions, seasonality, competition
+  },
+  {
+    name: "budget_allocation"
+    data_type: TYPE_FP32
+    dims: [ 16 ]   # Current budget distribution
+  },
+  {
+    name: "time_features"
+    data_type: TYPE_FP32
+    dims: [ 24 ]   # Time-based features (hour of day, day of week)
+  }
+]
+
+output [
+  {
+    name: "gmv_forecast"
+    data_type: TYPE_FP32
+    dims: [ 7 ]    # 7-day GMV forecast
+  },
+  {
+    name: "roas_prediction"
+    data_type: TYPE_FP32
+    dims: [ 1 ]    # Return on Ad Spend prediction
+  },
+  {
+    name: "optimal_budget"
+    data_type: TYPE_FP32
+    dims: [ 16 ]   # Recommended budget allocation
+  },
+  {
+    name: "confidence_scores"
+    data_type: TYPE_FP32
+    dims: [ 3 ]    # Confidence for each prediction
+  }
+]
+
+# CPU-only optimization configuration
+# Note: GPU acceleration disabled for CPU-only environment
+
+# Dynamic batching optimized for ads workloads
+dynamic_batching {
+  preferred_batch_size: [ 8, 16, 32 ]
+  max_queue_delay_microseconds: 10000  # Slightly higher latency tolerance for ads
+}
+
+# Model instances
+instance_group [
+  {
+    count: 2  # Using 2 CPU instances to help with throughput
+    kind: KIND_CPU
+  }
+]
+
+# Ads-specific metadata
+parameters: {
+  key: "model_type"
+  value: { string_value: "ads_optimization" }
+}
+parameters: {
+  key: "framework"
+  value: { string_value: "pytorch" }
+}
+parameters: {
+  key: "use_case"
+  value: { string_value: "coupang_ads_growth" }
+}
+parameters: {
+  key: "target_latency_ms"
+  value: { string_value: "100" }
+}
+parameters: {
+  key: "model_description"
+  value: { string_value: "Multi-output model for ads optimization: GMV forecasting, ROAS prediction, and budget allocation recommendations for Coupang advertisers." }
+}

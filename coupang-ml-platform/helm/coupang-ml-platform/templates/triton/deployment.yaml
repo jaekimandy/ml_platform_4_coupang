@@ -1,0 +1,126 @@
+{{- if .Values.tritonInference.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "coupang-ml-platform.fullname" . }}-triton-inference
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- include "coupang-ml-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: triton-inference
+spec:
+  replicas: {{ .Values.tritonInference.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      {{- include "coupang-ml-platform.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: triton-inference
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/triton/configmap.yaml") . | sha256sum }}
+      labels:
+        {{- include "coupang-ml-platform.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: triton-inference
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+      containers:
+      - name: triton
+        image: "{{ .Values.tritonInference.image.registry }}/{{ .Values.tritonInference.image.repository }}:{{ .Values.tritonInference.image.tag }}"
+        imagePullPolicy: {{ .Values.tritonInference.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: {{ .Values.tritonInference.service.httpPort }}
+          protocol: TCP
+        - name: grpc
+          containerPort: {{ .Values.tritonInference.service.grpcPort }}
+          protocol: TCP
+        - name: metrics
+          containerPort: {{ .Values.tritonInference.service.metricsPort }}
+          protocol: TCP
+        args:
+        - tritonserver
+        - --model-repository={{ .Values.tritonInference.persistence.mountPath }}
+        - --allow-http=true
+        - --allow-grpc=true  
+        - --allow-metrics=true
+        - --http-port={{ .Values.tritonInference.service.httpPort }}
+        - --grpc-port={{ .Values.tritonInference.service.grpcPort }}
+        - --metrics-port={{ .Values.tritonInference.service.metricsPort }}
+        - --log-verbose={{ if .Values.tritonInference.config.logVerbose }}1{{ else }}0{{ end }}
+        - --model-control-mode={{ .Values.tritonInference.config.modelControlMode }}
+        - --repository-poll-secs=60
+        - --model-load-thread-count=2
+        env:
+        - name: TRITON_MODEL_REPOSITORY
+          value: {{ .Values.tritonInference.persistence.mountPath }}
+        - name: CUDA_VISIBLE_DEVICES
+          value: ""
+        resources:
+          {{- toYaml .Values.tritonInference.resources | nindent 10 }}
+        livenessProbe:
+          httpGet:
+            path: /v2/health/live
+            port: http
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /v2/health/ready
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          failureThreshold: 3
+        startupProbe:
+          httpGet:
+            path: /v2/health/live
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          failureThreshold: 30
+        volumeMounts:
+        - name: model-repository
+          mountPath: {{ .Values.tritonInference.persistence.mountPath }}
+          readOnly: false
+        - name: triton-config
+          mountPath: /etc/triton
+          readOnly: true
+        - name: shared-memory
+          mountPath: /dev/shm
+      volumes:
+      - name: model-repository
+        {{- if .Values.tritonInference.persistence.enabled }}
+        persistentVolumeClaim:
+          claimName: {{ include "coupang-ml-platform.fullname" . }}-triton-models
+        {{- else }}
+        emptyDir: {}
+        {{- end }}
+      - name: triton-config
+        configMap:
+          name: {{ include "coupang-ml-platform.fullname" . }}-triton-config
+      - name: shared-memory
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Gi
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

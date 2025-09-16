@@ -1,0 +1,23 @@
+{{- if .Values.mlDashboard.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "coupang-ml-platform.fullname" . }}-ml-dashboard
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- include "coupang-ml-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ml-dashboard
+spec:
+  type: {{ .Values.mlDashboard.service.type }}
+  ports:
+  - port: {{ .Values.mlDashboard.service.port }}
+    targetPort: 3000
+    protocol: TCP
+    name: http
+    {{- if eq .Values.mlDashboard.service.type "NodePort" }}
+    nodePort: {{ .Values.mlDashboard.service.nodePort }}
+    {{- end }}
+  selector:
+    {{- include "coupang-ml-platform.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: ml-dashboard
+{{- end }}

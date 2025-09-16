@@ -1,0 +1,48 @@
+apiVersion: v2
+name: coupang-ml-platform
+description: A Helm chart for Coupang ML Platform Infrastructure
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+
+keywords:
+  - ml-platform
+  - machine-learning
+  - inference
+  - coupang
+  - kubernetes
+
+home: https://github.com/coupang/ml-platform
+
+maintainers:
+  - name: ML Infrastructure Team
+    email: ml-infra@coupang.com
+
+sources:
+  - https://github.com/coupang/ml-platform
+
+dependencies:
+  - name: kafka
+    version: "30.0.4"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: kafka.enabled
+  - name: postgresql
+    version: "15.5.32"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: postgresql.enabled
+  - name: redis
+    version: "20.1.7"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: redis.enabled
+  - name: prometheus
+    version: "25.27.0"
+    repository: "https://prometheus-community.github.io/helm-charts"
+    condition: monitoring.prometheus.enabled
+  - name: grafana
+    version: "8.5.2"
+    repository: "https://grafana.github.io/helm-charts"
+    condition: monitoring.grafana.enabled
+
+annotations:
+  category: Machine Learning Infrastructure
+  licenses: Apache-2.0

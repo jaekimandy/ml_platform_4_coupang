@@ -1,0 +1,28 @@
+{{- if .Values.mlGateway.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "coupang-ml-platform.fullname" . }}-ml-gateway
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- include "coupang-ml-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ml-gateway
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8081"
+    prometheus.io/path: "/actuator/prometheus"
+spec:
+  type: {{ .Values.mlGateway.service.type }}
+  ports:
+  - port: {{ .Values.mlGateway.service.port }}
+    targetPort: {{ .Values.mlGateway.service.targetPort }}
+    protocol: TCP
+    name: http
+  - port: 8081
+    targetPort: 8081
+    protocol: TCP
+    name: actuator
+  selector:
+    {{- include "coupang-ml-platform.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: ml-gateway
+{{- end }}

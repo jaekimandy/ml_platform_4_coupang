@@ -1,0 +1,82 @@
+# Triton Model Configuration for Search Ranking Model
+# Coupang E-commerce Search & Discovery ML Model
+
+name: "search_ranking_v1"
+platform: "tensorflow_savedmodel"
+max_batch_size: 32  # Reduced for CPU execution
+version_policy { all { }}
+
+input [
+  {
+    name: "query_embeddings"
+    data_type: TYPE_FP32
+    dims: [ 768 ]  # BERT-like embeddings
+  },
+  {
+    name: "product_features"
+    data_type: TYPE_FP32
+    dims: [ 256 ]  # Product feature vector
+  },
+  {
+    name: "user_context"
+    data_type: TYPE_FP32
+    dims: [ 128 ]  # User behavior context
+  },
+  {
+    name: "category_id"
+    data_type: TYPE_INT32
+    dims: [ 1 ]
+  }
+]
+
+output [
+  {
+    name: "relevance_score"
+    data_type: TYPE_FP32
+    dims: [ 1 ]
+  },
+  {
+    name: "ranking_features"
+    data_type: TYPE_FP32
+    dims: [ 64 ]
+  }
+]
+
+# CPU-only configuration
+# Note: GPU acceleration disabled for CPU-only environment
+
+# Dynamic batching optimized for CPU execution
+dynamic_batching {
+  preferred_batch_size: [ 2, 4, 8, 16 ]  # Smaller batch sizes for CPU
+  max_queue_delay_microseconds: 20000  # Increased delay to accommodate CPU processing
+}
+
+# Model instance configuration
+instance_group [
+  {
+    count: 4  # Increased CPU instances to help with throughput
+    kind: KIND_CPU
+  }
+]
+
+# Model metadata
+parameters: {
+  key: "model_type"
+  value: { string_value: "search_ranking" }
+}
+parameters: {
+  key: "framework"
+  value: { string_value: "tensorflow" }
+}
+parameters: {
+  key: "use_case"
+  value: { string_value: "coupang_search_discovery" }
+}
+parameters: {
+  key: "target_latency_ms"
+  value: { string_value: "50" }
+}
+parameters: {
+  key: "model_description"
+  value: { string_value: "Deep learning model for product search ranking in Coupang e-commerce platform. Handles 20M+ weekly search queries with sub-50ms latency." }
+}
